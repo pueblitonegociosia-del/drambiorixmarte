@@ -2,6 +2,9 @@
 const WA = '18097721052';
 const waLink = t => 'https://wa.me/' + WA + '?text=' + encodeURIComponent(t);
 const dinero = p => p ? 'RD$' + Number(p).toLocaleString('en-US') : 'Consultar';
+// Los productos (peces, jaulas...) se guardan con esta fecha fija: así el sistema de Google no cambia.
+const SIN_EDAD = '1900-01-01';
+const esProducto = c => c.nacio === SIN_EDAD;
 function edad(nacio) {
   const d = Math.max(0, Math.floor((Date.now() - new Date(nacio + 'T12:00:00')) / 864e5));
   if (d < 60) { const s = Math.max(1, Math.round(d / 7)); return s + (s === 1 ? ' semana' : ' semanas'); }

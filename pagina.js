@@ -1,27 +1,31 @@
 const $ = s => document.querySelector(s);
-/* Cachorros */
-function pintar(lista) {
-  const L = $('#lista');
+/* Cachorros y productos */
+function pintar(todo) {
+  const lista = todo.filter(c => !esProducto(c)), cosas = todo.filter(esProducto);
+  poner_en($('#lista'), lista); poner_en($('#lista-venta'), cosas);
+  $('#en-venta').hidden = !cosas.length;
+  $('#sub').textContent = lista.length ? 'Véalos aquí y escríbale al doctor por el que le guste.' : 'Ahora mismo no hay cachorros publicados.';
+  if (location.hash.startsWith('#c-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+}
+function poner_en(L, lista) {
   L.replaceChildren(...lista.map(c => {
-    const res = c.estado === 'reservado';
+    const res = c.estado === 'reservado', prod = esProducto(c);
     const url = location.origin + location.pathname + '#c-' + c.id;
-    const texto = c.raza + ' ' + (c.sexo === 'Hembra' ? 'hembra' : 'macho') + ', ' + edad(c.nacio) + (c.precio ? ', ' + dinero(c.precio) : '');
-    const img = el('img', { src: CACHORROS_FOTO(c.foto), alt: c.raza + ' ' + c.sexo.toLowerCase(), loading: 'lazy', referrerPolicy: 'no-referrer' });
+    const texto = c.raza + (prod ? '' : ' ' + (c.sexo === 'Hembra' ? 'hembra' : 'macho') + ', ' + edad(c.nacio)) + (c.precio ? ', ' + dinero(c.precio) : '');
+    const img = el('img', { src: CACHORROS_FOTO(c.foto), alt: prod ? c.raza : c.raza + ' ' + c.sexo.toLowerCase(), loading: 'lazy', referrerPolicy: 'no-referrer' });
     const comp = el('button', { className: 'btn sec', type: 'button', textContent: 'Compartir' });
     comp.onclick = async () => {
-      if (navigator.share) return navigator.share({ title: 'Cachorro en Hato Mayor', text: texto, url }).catch(() => {});
+      if (navigator.share) return navigator.share({ title: prod ? 'Pet shop en Hato Mayor' : 'Cachorro en Hato Mayor', text: texto, url }).catch(() => {});
       await navigator.clipboard.writeText(texto + ' ' + url); comp.textContent = 'Copiado';
       setTimeout(() => comp.textContent = 'Compartir', 1800);
     };
     return el('article', { className: 'perro', id: 'c-' + c.id },
       el('div', { className: 'f' }, img, res ? el('span', { className: 'res', textContent: 'Reservado' }) : null),
       el('h3', {}, el('span', { textContent: c.raza }), el('b', { textContent: dinero(c.precio) })),
-      el('p', { textContent: [c.sexo, edad(c.nacio), c.nota].filter(Boolean).join(' · ') }),
-      el('div', { className: 'b' }, res ? null : el('a', { className: 'btn', href: waLink('Hola doctor, me interesa el cachorro ' + texto + ' que vi en su página.\n' + url), target: '_blank', rel: 'noopener', textContent: 'Lo quiero' }), comp));
+      el('p', { textContent: (prod ? [c.nota] : [c.sexo, edad(c.nacio), c.nota]).filter(Boolean).join(' · ') }),
+      el('div', { className: 'b' }, res ? null : el('a', { className: 'btn', href: waLink('Hola doctor, me interesa ' + (prod ? '' : 'el cachorro ') + texto + ' que vi en su página.\n' + url), target: '_blank', rel: 'noopener', textContent: 'Lo quiero' }), comp));
   }));
   L.hidden = !lista.length; L.classList.toggle('uno', lista.length === 1); L.classList.toggle('dos', lista.length === 2);
-  $('#sub').textContent = lista.length ? 'Véalos aquí y escríbale al doctor por el que le guste.' : 'Ahora mismo no hay cachorros publicados.';
-  if (location.hash.startsWith('#c-')) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
 function datos(d = {}) {
   if (d.semana) $('#h-semana').textContent = d.semana;

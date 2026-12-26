@@ -17,7 +17,7 @@ async function pedir(accion, extra = {}) {
 const ocupado = async (b, texto, f) => { const t = b.textContent; b.disabled = true; b.textContent = texto; try { await f(); return true; } finally { b.disabled = false; b.textContent = t; } };
 function pintar() {
   const n = lista.filter(c => c.estado !== 'vendido').length;
-  $('#cuenta').textContent = n ? (n === 1 ? 'Hay 1 cachorro en la página.' : `Hay ${n} cachorros en la página.`) : 'Ahora no hay cachorros en la página.';
+  $('#cuenta').textContent = n ? (n === 1 ? 'Hay 1 publicación en la página.' : `Hay ${n} publicaciones en la página.`) : 'Ahora no hay nada en venta en la página.';
   $('#items').replaceChildren(...lista.map(c => {
     const b = (t, rojo, f) => { const x = el('button', { type: 'button', className: 'btn' + (rojo ? '' : ' gris'), textContent: t }); x.onclick = () => f(x); return x; };
     const est = (t, e, ok) => b(t, e === 'vendido', x => ocupado(x, 'Un momento', () => pedir('estado', { id: c.id, estado: e })).then(() => avisa(ok)).catch(err => avisa(err.message)));
@@ -25,21 +25,30 @@ function pintar() {
       ? [est('Volver a poner', 'disponible', 'Ya está otra vez en la página.'), b('Borrar', false, x => { if (x.dataset.si) return ocupado(x, 'Borrando', () => pedir('borrar', { id: c.id })).then(() => avisa('Borrado.')).catch(err => avisa(err.message)); x.dataset.si = 1; x.textContent = '¿Seguro? Borrar'; setTimeout(() => { delete x.dataset.si; x.textContent = 'Borrar'; }, 4000); })]
       : [est('Vendido', 'vendido', 'Listo. Ya no sale en la página.'), c.estado === 'reservado' ? est('Quitar reserva', 'disponible', 'Está disponible otra vez.') : est('Reservado', 'reservado', 'Sale como reservado.'), b('Cambiar', false, () => abrir(c)), b('Compartir', false, () => compartir(c))];
     return el('article', { className: 'item ' + c.estado }, el('img', { src: CACHORROS_FOTO(c.foto), alt: '', referrerPolicy: 'no-referrer' }),
-      el('div', {}, el('h2', { textContent: c.raza }), el('p', { textContent: c.sexo + ', ' + edad(c.nacio) }), el('p', { textContent: dinero(c.precio) }), el('p', { className: 'es', textContent: { disponible: 'En la página', reservado: 'Reservado', vendido: 'Vendido, no se ve' }[c.estado] })),
+      el('div', {}, el('h2', { textContent: c.raza }), el('p', { textContent: esProducto(c) ? c.nota || 'Producto' : c.sexo + ', ' + edad(c.nacio) }), el('p', { textContent: dinero(c.precio) }), el('p', { className: 'es', textContent: { disponible: 'En la página', reservado: 'Reservado', vendido: 'Vendido, no se ve' }[c.estado] })),
       el('div', { className: 'a' }, ...botones));
   }));
 }
 async function compartir(c) {
-  const url = new URL('./#c-' + c.id, location.href).href, text = `Cachorro ${c.raza} ${c.sexo.toLowerCase()}, ${edad(c.nacio)}. ${c.precio ? dinero(c.precio) + '. ' : ''}Hato Mayor.`;
+  const url = new URL('./#c-' + c.id, location.href).href, text = `${esProducto(c) ? c.raza : `Cachorro ${c.raza} ${c.sexo.toLowerCase()}, ${edad(c.nacio)}`}. ${c.precio ? dinero(c.precio) + '. ' : ''}Hato Mayor.`;
   if (navigator.share) return navigator.share({ text, url }).catch(() => {});
   await navigator.clipboard.writeText(text + ' ' + url); avisa('Copiado. Péguelo donde quiera.');
 }
+function tipo(cosa) {
+  document.querySelector(`[name=tipo][value=${cosa ? 'cosa' : 'perro'}]`).checked = true;
+  $('#solo-perro').hidden = cosa; $('#num').required = !cosa;
+  $('#l-raza').textContent = cosa ? '¿Qué es?' : 'Raza'; $('#raza').placeholder = cosa ? 'Jaula grande, peces dorados' : '';
+  cosa ? $('#raza').removeAttribute('list') : $('#raza').setAttribute('list', 'razas');
+  $('#nota').placeholder = cosa ? 'Tamaño, color o cantidad' : 'Vacunado y desparasitado';
+}
+document.querySelectorAll('[name=tipo]').forEach(r => r.onchange = () => tipo(r.value === 'cosa'));
 function abrir(c) {
-  editando = c; fotoNueva = ''; $('#ficha').reset(); falla('#e2', '');
+  editando = c; fotoNueva = ''; $('#ficha').reset(); falla('#e2', ''); tipo(!!c && esProducto(c));
   $('#prev').hidden = !c; if (c) {
     $('#prev').src = CACHORROS_FOTO(c.foto); $('#raza').value = c.raza; $('#precio').value = c.precio; $('#nota').value = c.nota;
+    if (!esProducto(c)) {
     document.querySelector(`[name=sexo][value=${c.sexo}]`).checked = true;
-    const [n, u] = edad(c.nacio).split(' '); const sem = u.startsWith('sem'); $('#num').value = u.startsWith('año') ? n * 12 : n; $('#uni').value = sem ? '7' : '30.44';
+    const [n, u] = edad(c.nacio).split(' '); const sem = u.startsWith('sem'); $('#num').value = u.startsWith('año') ? n * 12 : n; $('#uni').value = sem ? '7' : '30.44'; }
   }
   $('#publicar').textContent = c ? 'Guardar cambios' : 'Publicar'; ver('ficha'); scrollTo(0, 0);
 }
@@ -61,7 +70,8 @@ $('#ficha').onsubmit = async e => {
   e.preventDefault(); if (!fotoNueva && !editando) return falla('#e2', 'Falta la foto.');
   const n = new Date(Date.now() - $('#num').value * $('#uni').value * 864e5 - 432e5 * 0), dos = x => String(x).padStart(2, '0');
   let nacio = `${n.getFullYear()}-${dos(n.getMonth() + 1)}-${dos(n.getDate())}`;
-  if (editando && edad(nacio) === edad(editando.nacio)) nacio = editando.nacio;
+  if (editando && !esProducto(editando) && edad(nacio) === edad(editando.nacio)) nacio = editando.nacio;
+  if ($('[name=tipo]:checked').value === 'cosa') nacio = SIN_EDAD;
   const cachorro = { id: editando?.id, raza: $('#raza').value, sexo: document.querySelector('[name=sexo]:checked').value, nacio, precio: $('#precio').value, nota: $('#nota').value, foto: fotoNueva };
   try { await ocupado($('#publicar'), 'Subiendo', () => pedir('guardar', { cachorro })); ver('casa'); scrollTo(0, 0); avisa(editando ? 'Cambios guardados.' : 'Publicado. Ya sale en su página.'); } catch (err) { falla('#e2', err.message); }
 };
